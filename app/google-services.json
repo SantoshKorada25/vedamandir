@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "734375102111",
+    "project_id": "vedamandir-83579",
+    "storage_bucket": "vedamandir-83579.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:734375102111:android:71480704528fec9edc04aa",
+        "android_client_info": {
+          "package_name": "com.santosh.vedamandir"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-tkC1C_nC_KKTKF8ElVlsR96EXc_AbHs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
