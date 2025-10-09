@@ -9,10 +9,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -22,151 +30,149 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.santosh.vedamandir.R // Assuming your resources are here
+import com.santosh.vedamandir.presentation.home.HomeViewModel
+import com.santosh.vedamandir.presentation.nav.Screen
+import kotlinx.coroutines.launch
 
-data class Pooja(
-    val id: Int,
-    val name: String,
-    val description: String,
-    val imageResId: Int,
-    val date: String
-)
-val dummyPoojas = listOf(
-    Pooja(1, "kuja dosha Puja", "A special ceremony for wisdom and new beginnings. Book now to secure your slot!", R.drawable.kuja, "Oct 15, 2025"),
-    Pooja(2, "navagraha pooja", "Worship of Lord Vishnu for prosperity and marital bliss. Organized monthly.", R.drawable.navagraha, "Nov 02, 2025"),
-    Pooja(3, "Runa vimochana", "Chanting for health, longevity, and to avert untimely death. Limited spots.", R.drawable.runavimochana, "Dec 01, 2025"),
-    Pooja(3, "Runa vimochana", "Chanting for health, longevity, and to avert untimely death. Limited spots.", R.drawable.seni, "Dec 01, 2025"),
-    Pooja(3, "Runa vimochana", "Chanting for health, longevity, and to avert untimely death. Limited spots.", R.drawable.lakshmi, "Nov 01, 2025"),
-    Pooja(3, "Runa vimochana", "Chanting for health, longevity, and to avert untimely death. Limited spots.", R.drawable.subramanya, "Jan 01, 2025")
-)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(navController: NavHostController, onLogout: () -> Unit, vm: HomeViewModel = hiltViewModel()) {
+    val scope = rememberCoroutineScope()
+    // Use a scaffold with a top-left drawer icon and a drawer content provided by AppDrawer (we provide simple inline here)
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
+    ModalNavigationDrawer(drawerState = drawerState, drawerContent = {
+        // Reuse the AppDrawer composable earlier (or inline)
+       AppDrawer(onHomeClick = {
+            scope.launch { drawerState.close() }
+        }, onLogout = {
+            scope.launch {
+                drawerState.close()
+                // ensure drawer closes before sign-out to avoid flicker
+                kotlinx.coroutines.delay(220)
+                onLogout()
+            }
+        })
+    }) {
+        Scaffold(topBar = {
+            TopAppBar(title = { Text("Home") }, navigationIcon = {
+                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                    Icon(Icons.Default.Menu, contentDescription = "Menu")
+                }
+            })
+        }, bottomBar = {
+            BottomBar(navController = navController)
+        }) { padding ->
+            Column(modifier = Modifier.padding(padding).padding(16.dp)) {
+                Text("Available Poojas", style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(12.dp))
+                vm.pujas.forEach { puja ->
+                    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable {
+                        // create order and navigate to payment
+                        vm.createOrderForPuja(puja) { orderId ->
+                            navController.navigate(Screen.Payment.createRoute(orderId))
+                        }
+                    }) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(puja.name, style = MaterialTheme.typography.titleMedium)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(puja.description)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("₹ ${puja.amount}", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
-fun HomeScreen(navController: NavController) {
-    val primaryGold = Color(0xFFC79E0B) // Rich Gold
-    val backgroundCream = Color(0xFFFAF9F6) // Off-White/Cream
+fun BottomBar(navController: NavHostController) {
+    val items = listOf(Screen.Home, Screen.Orders)
+    NavigationBar {
+        items.forEach { screen ->
+            NavigationBarItem(icon = { /* icon */ Text(screen.route) }, label = { Text(screen.route) }, selected = false, onClick = {
+                navController.navigate(screen.route) {
+                    popUpTo(navController.graph.findStartDestination().id)
+                    launchSingleTop = true
+                }
+            })
+        }
+    }
+}
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = backgroundCream // Set the main background color
+@Composable
+fun AppDrawer(
+    onHomeClick: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF3E5F5))
+            .padding(16.dp)
     ) {
-        paddingValues ->
-        Column(
+        // Header Logo
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+                .fillMaxWidth()
+                .height(120.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // 1. Logo Section (Top Center)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 4.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                // Replace with your actual logo resource
-                Image(
-                    painter = painterResource(id = R.drawable.vedamandir_logo),
-                    contentDescription = "VedaMandir Logo",
-                    modifier = Modifier.height(10.dp).widthIn(max = 200.dp), contentScale = ContentScale.Fit
-                )
-            }
-
-            // 2. Main Content (Scrollable Cards)
-            Text(
-                text = "Discover Upcoming Poojas",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
-                ),
-                modifier = Modifier.padding(16.dp,8.dp)
-
-            )
-
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(dummyPoojas.size) { index ->
-                    PoojaCard(pooja = dummyPoojas[index], onParticipateClick = {
-                        // Handle navigation or booking logic here
-                        println("Participating in ${dummyPoojas[index].name}")
-                    })
-                }
-            }
-        }
-    }
-}
-
-// =========================================================================
-
-@Composable
-fun PoojaCard(pooja: Pooja, onParticipateClick: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column {
-            // Card Image
             Image(
-                painter = painterResource(id = pooja.imageResId),
-                contentDescription = pooja.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                painter = painterResource(id = R.drawable.vedamandir_logo),
+                contentDescription = "App Logo",
+                modifier = Modifier.fillMaxWidth(0.6f)
             )
-
-            // Card Content
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = pooja.name,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 20.sp,
-                        color = Color(0xFF8B4513) // Earthy Brown for contrast
-                    )
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = pooja.date,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = Color(0xFFC79E0B), // Gold date tag
-                        fontWeight = FontWeight.SemiBold
-                    )
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = pooja.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.DarkGray,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Participate Button
-                Button(
-                    onClick = onParticipateClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFC79E0B) // Gold button
-                    ),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text("Participate Now", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
         }
+
+        Divider(color = Color(0xFFAB47BC), thickness = 1.dp)
+        Spacer(Modifier.height(24.dp))
+
+        // Menu Item: Home
+        DrawerItem(
+            icon = { Icon(Icons.Filled.Home, contentDescription = null, tint = Color(0xFF6A1B9A)) },
+            text = "Home",
+            onClick = onHomeClick
+        )
+
+        Spacer(Modifier.weight(1f))
+
+        Divider(color = Color(0xFFAB47BC), thickness = 1.dp)
+        Spacer(Modifier.height(16.dp))
+
+        // Menu Item: Logout
+        DrawerItem(
+            icon = { Icon(Icons.Filled.ExitToApp, contentDescription = null, tint = Color(0xFFD32F2F)) },
+            text = "Logout",
+            textColor = Color(0xFFD32F2F),
+            onClick = onLogout
+        )
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-fun PreviewHomeScreen() {
-    // Using a fake NavController for the preview
-    HomeScreen(navController = rememberNavController())
+private fun DrawerItem(
+    icon: @Composable () -> Unit,
+    text: String,
+    textColor: Color = Color.Black,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        icon()
+        Spacer(Modifier.width(16.dp))
+        Text(text, fontWeight = FontWeight.Medium, color = textColor)
+    }
 }
